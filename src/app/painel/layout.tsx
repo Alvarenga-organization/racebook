@@ -23,8 +23,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
     <div className="min-h-dvh bg-navy-50/40">
       <header className="sticky top-0 z-30 border-b border-navy-100 bg-white/90 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-          <div className="flex items-center gap-3 sm:gap-6">
-            <span className="sm:hidden">
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-6">
+            <span className="shrink-0 sm:hidden">
               <Link href="/painel" aria-label="Racebook — painel" className="rounded-lg">
                 <LogoMark />
               </Link>
@@ -34,7 +34,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
             </span>
             <DashboardNav />
           </div>
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <Link
               href={data ? `/atleta/${data.profile.slug}` : "/painel/perfil"}
               className="flex items-center gap-2.5 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500"

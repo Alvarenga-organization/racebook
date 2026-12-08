@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
-import { ArrowRight, Flag, Images, Lock, Package, PenLine, Plus } from "lucide-react";
+import { ArrowRight, Dumbbell, Flag, Images, Lock, Package, PenLine, Plus } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { OwnerBar } from "@/components/profile/owner-bar";
 import { ProfileHero } from "@/components/profile/profile-hero";
@@ -13,6 +13,10 @@ import { EquipmentCard } from "@/components/equipment/equipment-card";
 import { PhotoLightboxGrid } from "@/components/gallery/photo-lightbox-grid";
 import { PROFILE_GALLERY_PREVIEW } from "@/lib/constants/gallery";
 import { toLightboxPhotos } from "@/lib/gallery-view";
+import { TrainingCard } from "@/components/training/training-card";
+import { WeeklyVolumeChart } from "@/components/training/weekly-volume-chart";
+import { todayInBrazil } from "@/lib/format";
+import { weeklyBuckets } from "@/lib/training-stats";
 import { computePersonalBests } from "@/lib/competition-stats";
 import { ShareProfileButton } from "@/components/profile/share-profile-button";
 import { getSessionUser } from "@/lib/auth";
@@ -102,7 +106,9 @@ export default async function AthletePage({ params, searchParams }: Props) {
     );
   }
 
-  const { profile, stats, avatarUrl, coverUrl, competitions, equipment, photos } = data;
+  const { profile, stats, avatarUrl, coverUrl, competitions, equipment, photos, trainings } = data;
+  // Na página pública, o dono também vê só os treinos públicos (é a vitrine).
+  const publicTrainings = trainings.filter((t) => t.is_public);
   const bests = computePersonalBests(competitions);
   // No modo visitante, os links das provas mantêm o modo ativo.
   const competitionHref = (id: string) => `/atleta/${profile.slug}/provas/${id}${visitorMode ? "?visitante=1" : ""}`;
@@ -209,6 +215,44 @@ export default async function AthletePage({ params, searchParams }: Props) {
               <ButtonLink href="/painel/provas/nova" size="sm" className="mt-4">
                 <Plus className="size-4" aria-hidden="true" />
                 Cadastrar prova
+              </ButtonLink>
+            </section>
+          ) : null}
+
+          {publicTrainings.length > 0 ? (
+            <section className="rounded-2xl border border-navy-100 bg-white p-5 sm:p-7">
+              <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-display text-2xl font-extrabold uppercase italic leading-none text-navy-950">Treinos</h2>
+                {showOwnerTools ? (
+                  <ButtonLink href="/painel/treinos" variant="outline" size="sm">
+                    <Dumbbell className="size-4" aria-hidden="true" />
+                    Gerenciar
+                  </ButtonLink>
+                ) : null}
+              </div>
+              <WeeklyVolumeChart
+                weeks={weeklyBuckets(publicTrainings, todayInBrazil(), 8)}
+                caption="Horas de treino por semana (treinos públicos, últimas 8)"
+              />
+              <h3 className="mt-8 mb-3 text-sm font-bold uppercase tracking-wider text-navy-400">Treinos recentes</h3>
+              <ul className="space-y-2">
+                {publicTrainings.slice(0, 5).map((t) => (
+                  <li key={t.id}>
+                    <TrainingCard training={t} expanded />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : showOwnerTools ? (
+            <section className="rounded-2xl border border-dashed border-navy-200 bg-white p-5 text-center sm:p-7">
+              <Dumbbell className="mx-auto size-6 text-accent-500" aria-hidden="true" />
+              <p className="mt-2 text-navy-500">
+                {trainings.length > 0
+                  ? "Seus treinos são privados. Marque algum como público para mostrá-lo aqui."
+                  : "Você ainda não registrou treinos. Eles são privados por padrão."}
+              </p>
+              <ButtonLink href="/painel/treinos" size="sm" className="mt-4">
+                {trainings.length > 0 ? "Ver meus treinos" : "Registrar treino"}
               </ButtonLink>
             </section>
           ) : null}

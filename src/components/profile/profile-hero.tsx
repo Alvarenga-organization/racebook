@@ -37,9 +37,10 @@ export function ProfileHero({ profile, avatarUrl, coverUrl, actions }: Props) {
       </div>
 
       <div className="relative mx-auto max-w-5xl px-4 sm:px-6">
-        <div className="-mt-16 flex flex-col gap-4 sm:-mt-20 sm:flex-row sm:items-end sm:gap-6">
+        <div className="-mt-16 flex flex-col gap-4 sm:-mt-20 sm:flex-row sm:items-start sm:gap-6">
           <AthleteAvatar name={profile.display_name} src={avatarUrl} size="xl" className="ring-4 ring-white shadow-lg" />
-          <div className="min-w-0 flex-1 sm:pb-2">
+          {/* No desktop, o texto começa logo abaixo da capa (a foto sobe 5rem sobre ela). */}
+          <div className="min-w-0 flex-1 sm:pt-[5.75rem]">
             <h1 className="font-display text-4xl font-extrabold uppercase italic leading-[0.95] text-navy-950 sm:text-5xl lg:text-6xl">
               {profile.display_name}
             </h1>
@@ -56,7 +57,7 @@ export function ProfileHero({ profile, avatarUrl, coverUrl, actions }: Props) {
               </span>
             </div>
           </div>
-          {actions ? <div className="flex flex-wrap gap-2 sm:pb-3">{actions}</div> : null}
+          {actions ? <div className="flex flex-wrap gap-2 sm:pt-[6rem]">{actions}</div> : null}
         </div>
         <SportTags sports={profile.sports} className="mt-5" />
       </div>

@@ -4,7 +4,7 @@ Plataforma de portfólio esportivo para atletas: provas, resultados, pódios, eq
 
 **Stack:** Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Lucide · Supabase (Postgres, Auth, Storage) · Vercel
 
-> Status: **Etapa 6 concluída**: galeria de conquistas (medalhas, troféus, pódios, certificados e momentos), com fotos ligadas às provas.
+> Status: **Etapa 7 concluída**: treinos com resumo semanal, gráfico de volume e fotos. Perfil, provas, equipamentos, galeria e treinos completos.
 
 ---
 
@@ -54,6 +54,7 @@ As migrations ficam em `supabase/migrations/` e devem ser executadas **em ordem*
 | `20261208000005_competitions.sql` | Provas: limites dos campos, validação dos segmentos no banco, colunas editáveis restritas e índice da listagem pública |
 | `20261208000006_equipment.sql` | Equipamentos: campo “aposentado”, foto restrita a `{id}/equipment/` e conferida no Storage, colunas editáveis restritas e `set_competition_equipment()` |
 | `20261208000007_gallery.sql` | Galeria: fotos restritas a `{id}/gallery/` e conferidas no Storage, limite de 500 por atleta, caminho do arquivo imutável |
+| `20261208000008_trainings.sql` | Treinos: título e esforço percebido, limites, fotos em `{id}/training/` (até 6 por treino) conferidas no Storage, colunas editáveis restritas |
 
 **Pelo painel (mais simples):**
 
@@ -65,7 +66,8 @@ As migrations ficam em `supabase/migrations/` e devem ser executadas **em ordem*
 6. Nova query com o conteúdo de `...000005_competitions.sql` → **Run**.
 7. Nova query com o conteúdo de `...000006_equipment.sql` → **Run**.
 8. Nova query com o conteúdo de `...000007_gallery.sql` → **Run**.
-9. Confira em **Table Editor**: `profiles`, `competitions`, `competition_photos`, `equipment`, `competition_equipment`, `trainings`, `training_photos`.
+9. Nova query com o conteúdo de `...000008_trainings.sql` → **Run**.
+10. Confira em **Table Editor**: `profiles`, `competitions`, `competition_photos`, `equipment`, `competition_equipment`, `trainings`, `training_photos`.
 
 **Pela CLI (opcional):**
 
@@ -188,14 +190,14 @@ src/
 │  ├─ (auth)/                 entrar, cadastro, cadastro/verifique-email, recuperar-senha, nova-senha
 │  ├─ auth/callback/route.ts  destino dos links de e-mail (confirmação e recuperação)
 │  ├─ auth/erro/              link inválido ou expirado
-│  ├─ painel/                 área logada (painel, boas-vindas, perfil, provas, equipamentos, galeria)
+│  ├─ painel/                 área logada (painel, boas-vindas, perfil, provas, treinos, equipamentos, galeria)
 │  ├─ atleta/[slug]/          página pública do atleta (+ provas/[id], galeria)
 │  ├─ page.tsx                página inicial
 │  ├─ error.tsx, not-found.tsx
-├─ components/                brand/, ui/, auth/, layout/, profile/, competition/, equipment/, gallery/
+├─ components/                brand/, ui/, auth/, layout/, profile/, competition/, equipment/, gallery/, training/
 ├─ lib/
 │  ├─ supabase/               client.ts (navegador), server.ts (servidor), proxy.ts (sessão), public.ts (anônimo)
-│  ├─ actions/                auth.ts, profile.ts, competition.ts, equipment.ts, gallery.ts (Server Actions)
+│  ├─ actions/                auth.ts, profile.ts, competition.ts, equipment.ts, gallery.ts, training.ts (Server Actions)
 │  ├─ validations/            auth.ts, profile.ts, competition.ts, equipment.ts (Zod, executado no servidor)
 │  ├─ competitions.ts         leitura de provas (somente servidor)
 │  ├─ equipment.ts            leitura de equipamentos e vínculos (somente servidor)
@@ -251,3 +253,10 @@ Outros cuidados: redirecionamentos só para caminhos internos (`?next=`), mensag
 - **Perfil público**: seção “Galeria de conquistas” (8 fotos + “Ver todas”), página `/atleta/[slug]/galeria` com filtro por tipo e visualização em tela cheia (setas e teclado). A página de cada prova mostra as fotos dela.
 - Uma foto aparece para visitantes só quando ela, o perfil e a prova vinculada (se houver) são públicos.
 - Fluxo de envio igual ao das outras imagens: compressão no navegador → link de upload gerado pelo servidor → envio direto ao Storage → servidor confere o arquivo → banco confere de novo (`assert_media_image`). Ao excluir uma foto ou uma prova, os arquivos são apagados do Storage.
+
+**Treinos (Etapa 7)**
+
+- **Painel → Treinos** (`/painel/treinos`): resumo da semana (treinos, tempo, distância) e dos últimos 30 dias, gráfico de horas por semana (últimas 8) e lista por mês; cadastro, edição e exclusão.
+- Campos: modalidade (corrida, ciclismo, natação, musculação, funcional, outros), data, título, distância, duração, esforço percebido (1–10), anotações e visibilidade.
+- **Privados por padrão.** No perfil público aparecem só os treinos marcados como públicos: gráfico semanal e os 5 mais recentes, com fotos.
+- **Fotos**: até 6 por treino, enviadas na tela de edição (depois de salvar o treino); seguem a visibilidade do treino. Excluir o treino apaga os arquivos.
