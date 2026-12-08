@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createPublicClient } from "@/lib/supabase/public";
 import { listAthleteCompetitions } from "@/lib/competitions";
 import { loadEquipmentViews, type EquipmentView } from "@/lib/equipment";
+import { listAthletePhotos, type PhotoView } from "@/lib/gallery";
 import {
   type CompetitionEquipmentLink,
   type CompetitionRow,
@@ -52,6 +53,8 @@ export type AthletePageData = {
   equipment: EquipmentView[];
   /** Vínculos prova ↔ equipamento visíveis para quem está vendo. */
   equipmentLinks: CompetitionEquipmentLink[];
+  /** Fotos da galeria visíveis para quem está vendo. */
+  photos: PhotoView[];
 };
 
 /**
@@ -70,11 +73,12 @@ export const getAthletePage = cache(async (slug: string, asOwner: boolean): Prom
     .maybeSingle<PublicProfile>();
   if (!profile) return null;
 
-  const [{ data: stats }, urls, competitions, equipmentData] = await Promise.all([
+  const [{ data: stats }, urls, competitions, equipmentData, photos] = await Promise.all([
     supabase.from("profile_stats").select("*").eq("athlete_id", profile.id).maybeSingle<ProfileStats>(),
     signMediaPaths(supabase, [profile.avatar_path, profile.cover_path]),
     listAthleteCompetitions(supabase, profile.id),
     loadEquipmentViews(supabase, profile.id),
+    listAthletePhotos(supabase, profile.id),
   ]);
 
   return {
@@ -83,6 +87,7 @@ export const getAthletePage = cache(async (slug: string, asOwner: boolean): Prom
     competitions,
     equipment: equipmentData.equipment,
     equipmentLinks: equipmentData.links,
+    photos,
     avatarUrl: profile.avatar_path ? (urls[profile.avatar_path] ?? null) : null,
     coverUrl: profile.cover_path ? (urls[profile.cover_path] ?? null) : null,
   };

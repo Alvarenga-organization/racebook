@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Images } from "lucide-react";
+import { ButtonLink } from "@/components/ui/button";
 import { CompetitionForm } from "@/components/competition/competition-form";
 import { updateCompetitionAction } from "@/lib/actions/competition";
 import { requireUser } from "@/lib/auth";
@@ -28,11 +30,17 @@ export default async function EditCompetitionPage({ params }: Props) {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <p className="font-display text-sm font-bold uppercase tracking-[0.25em] text-accent-600">Editar prova</p>
-        <h1 className="mt-1 font-display text-4xl font-extrabold uppercase italic leading-none text-navy-950 sm:text-5xl">
-          {competition.name}
-        </h1>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="font-display text-sm font-bold uppercase tracking-[0.25em] text-accent-600">Editar prova</p>
+          <h1 className="mt-1 font-display text-4xl font-extrabold uppercase italic leading-none text-navy-950 sm:text-5xl">
+            {competition.name}
+          </h1>
+        </div>
+        <ButtonLink href={`/painel/galeria?prova=${competition.id}`} variant="outline" size="sm" className="shrink-0">
+          <Images className="size-4" aria-hidden="true" />
+          Fotos desta prova
+        </ButtonLink>
       </div>
       <CompetitionForm
         action={updateCompetitionAction}

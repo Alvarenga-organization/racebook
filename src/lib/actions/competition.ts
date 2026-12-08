@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getSessionUser } from "@/lib/auth";
+import { MEDIA_BUCKET } from "@/lib/media";
 import {
   competitionIdSchema,
   competitionSchema,
@@ -52,7 +53,7 @@ function readValues(formData: FormData): CompetitionFormValues {
 type ServerSupabase = Awaited<ReturnType<typeof createClient>>;
 
 /** Atualiza painel, lista de provas e página pública do atleta. */
-async function revalidateCompetitions(supabase: ServerSupabase, userId: string, competitionId?: string) {
+async function revalidateCompetitions(supabase: ServerSupabase, userId: string, _competitionId?: string) {
   revalidatePath("/painel", "layout");
   const { data: profile } = await supabase
     .from("profiles")
@@ -60,8 +61,8 @@ async function revalidateCompetitions(supabase: ServerSupabase, userId: string, 
     .eq("id", userId)
     .maybeSingle<Pick<EditableProfile, "slug">>();
   if (profile?.slug) {
-    revalidatePath(`/atleta/${profile.slug}`);
-    if (competitionId) revalidatePath(`/atleta/${profile.slug}/provas/${competitionId}`);
+    // "layout": perfil, páginas das provas e galeria do atleta.
+    revalidatePath(`/atleta/${profile.slug}`, "layout");
   }
 }
 
@@ -178,6 +179,14 @@ export async function deleteCompetitionAction(formData: FormData): Promise<void>
   if (!idParsed.success) redirect("/painel/provas?erro=exclusao");
 
   const supabase = await createClient();
+  // Fotos da prova: as linhas somem em cascata; os arquivos são apagados abaixo.
+  const { data: photos } = await supabase
+    .from("competition_photos")
+    .select("storage_path")
+    .eq("competition_id", idParsed.data)
+    .eq("athlete_id", user.id)
+    .returns<Array<{ storage_path: string }>>();
+
   const { data, error } = await supabase
     .from("competitions")
     .delete()
@@ -187,6 +196,9 @@ export async function deleteCompetitionAction(formData: FormData): Promise<void>
 
   if (error || !data || data.length === 0) redirect("/painel/provas?erro=exclusao");
 
+  if (photos?.length) {
+    await supabase.storage.from(MEDIA_BUCKET).remove(photos.map((p) => p.storage_path));
+  }
   await revalidateCompetitions(supabase, user.id, idParsed.data);
   redirect("/painel/provas?salvo=excluida");
 }
