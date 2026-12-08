@@ -1,10 +1,12 @@
 import { redirect } from "next/navigation";
-import { AtSign, CircleCheck, Circle, KeyRound, Link2, Lock, Globe, ShieldCheck, UserRoundPen } from "lucide-react";
+import { AtSign, CircleCheck, Circle, Flag, KeyRound, Link2, Lock, Globe, Plus, ShieldCheck, UserRoundPen } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { ButtonLink } from "@/components/ui/button";
 import { ProfileViewButtons } from "@/components/profile/profile-view-buttons";
 import { requireUser } from "@/lib/auth";
 import { getSiteUrl } from "@/lib/env";
+import { CompetitionCard } from "@/components/competition/competition-card";
+import { getOwnCompetitions } from "@/lib/competitions";
 import { getOwnProfile } from "@/lib/profile";
 import { cn } from "@/lib/utils";
 
@@ -12,7 +14,8 @@ type Props = { searchParams: Promise<{ senha?: string }> };
 
 export default async function DashboardPage({ searchParams }: Props) {
   const [{ senha }, user] = await Promise.all([searchParams, requireUser("/painel")]);
-  const profile = await getOwnProfile(user.id);
+  const [profile, competitions] = await Promise.all([getOwnProfile(user.id), getOwnCompetitions(user.id)]);
+  const latest = competitions[0] ?? null;
 
   // Primeiro acesso após o cadastro: tela de boas-vindas.
   if (profile && !profile.onboarding_done) redirect("/painel/boas-vindas");
@@ -93,6 +96,43 @@ export default async function DashboardPage({ searchParams }: Props) {
               </li>
             ))}
           </ul>
+        </section>
+      ) : null}
+
+      {/* Provas */}
+      {profile ? (
+        <section className="rounded-2xl border border-navy-100 bg-white p-5 sm:p-6">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <h2 className="flex items-center gap-2 font-display text-2xl font-extrabold uppercase italic leading-none text-navy-950">
+                <Flag className="size-5 text-accent-500" aria-hidden="true" />
+                {competitions.length === 0
+                  ? "Nenhuma prova ainda"
+                  : `${competitions.length} ${competitions.length === 1 ? "prova cadastrada" : "provas cadastradas"}`}
+              </h2>
+              <p className="mt-1.5 text-sm text-navy-500">
+                {competitions.length === 0
+                  ? "Cadastre sua primeira prova: tempo, colocação e premiação aparecem no seu perfil."
+                  : "Sua prova mais recente:"}
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              {competitions.length > 0 ? (
+                <ButtonLink href="/painel/provas" variant="outline" size="sm">
+                  Ver todas
+                </ButtonLink>
+              ) : null}
+              <ButtonLink href="/painel/provas/nova" size="sm">
+                <Plus className="size-4" aria-hidden="true" />
+                Nova prova
+              </ButtonLink>
+            </div>
+          </div>
+          {latest ? (
+            <div className="mt-5">
+              <CompetitionCard competition={latest} href={`/painel/provas/${latest.id}/editar`} showPrivacy />
+            </div>
+          ) : null}
         </section>
       ) : null}
 

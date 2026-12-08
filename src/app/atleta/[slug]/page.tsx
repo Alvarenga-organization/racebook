@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
-import { Lock, PenLine } from "lucide-react";
-import { Logo } from "@/components/brand/logo";
+import { Flag, Lock, PenLine, Plus } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { OwnerBar } from "@/components/profile/owner-bar";
 import { ProfileHero } from "@/components/profile/profile-hero";
 import { ProfileStatsGrid } from "@/components/profile/profile-stats";
 import { ProfileUnavailable } from "@/components/profile/profile-unavailable";
+import { PublicFooter, PublicHeader } from "@/components/profile/public-chrome";
+import { CompetitionTimeline } from "@/components/competition/competition-timeline";
+import { PersonalBests } from "@/components/competition/personal-bests";
+import { computePersonalBests } from "@/lib/competition-stats";
 import { ShareProfileButton } from "@/components/profile/share-profile-button";
 import { getSessionUser } from "@/lib/auth";
 import { getSiteUrl } from "@/lib/env";
@@ -96,7 +98,10 @@ export default async function AthletePage({ params, searchParams }: Props) {
     );
   }
 
-  const { profile, stats, avatarUrl, coverUrl } = data;
+  const { profile, stats, avatarUrl, coverUrl, competitions } = data;
+  const bests = computePersonalBests(competitions);
+  // No modo visitante, os links das provas mantêm o modo ativo.
+  const competitionHref = (id: string) => `/atleta/${profile.slug}/provas/${id}${visitorMode ? "?visitante=1" : ""}`;
   const shareUrl = `${getSiteUrl()}/atleta/${profile.slug}`;
   const showOwnerTools = isOwner && !visitorMode;
   // No modo visitante, topo e rodapé são os de uma pessoa não logada.
@@ -132,38 +137,40 @@ export default async function AthletePage({ params, searchParams }: Props) {
               </ButtonLink>
             </section>
           ) : null}
+
+          <PersonalBests bests={bests} hrefFor={competitionHref} />
+
+          {competitions.length > 0 ? (
+            <section className="rounded-2xl border border-navy-100 bg-white p-5 sm:p-7">
+              <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-display text-2xl font-extrabold uppercase italic leading-none text-navy-950">
+                  Provas e resultados
+                </h2>
+                {showOwnerTools ? (
+                  <ButtonLink href="/painel/provas/nova" variant="outline" size="sm">
+                    <Plus className="size-4" aria-hidden="true" />
+                    Nova prova
+                  </ButtonLink>
+                ) : null}
+              </div>
+              <CompetitionTimeline competitions={competitions} hrefFor={competitionHref} showPrivacy={showOwnerTools} />
+            </section>
+          ) : showOwnerTools ? (
+            <section className="rounded-2xl border border-dashed border-navy-200 bg-white p-5 text-center sm:p-7">
+              <Flag className="mx-auto size-6 text-accent-500" aria-hidden="true" />
+              <p className="mt-2 text-navy-500">
+                Você ainda não cadastrou provas. Visitantes não veem esta seção enquanto ela estiver vazia.
+              </p>
+              <ButtonLink href="/painel/provas/nova" size="sm" className="mt-4">
+                <Plus className="size-4" aria-hidden="true" />
+                Cadastrar prova
+              </ButtonLink>
+            </section>
+          ) : null}
         </div>
       </main>
 
-      <footer className="border-t border-navy-100 bg-white py-6">
-        <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-3 px-4 text-sm text-navy-400 sm:flex-row sm:px-6">
-          <span>Portfólio esportivo criado no Racebook</span>
-          {!showLoggedInChrome ? (
-            <Link href="/cadastro" className="font-semibold text-accent-600 hover:text-accent-700 hover:underline">
-              Crie o seu gratuitamente
-            </Link>
-          ) : null}
-        </div>
-      </footer>
+      <PublicFooter loggedIn={showLoggedInChrome} />
     </div>
-  );
-}
-
-function PublicHeader({ loggedIn }: { loggedIn: boolean }) {
-  return (
-    <header className="border-b border-navy-100 bg-white">
-      <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4 sm:px-6">
-        <Logo />
-        {loggedIn ? (
-          <ButtonLink href="/painel" variant="ghost" size="sm">
-            Meu painel
-          </ButtonLink>
-        ) : (
-          <ButtonLink href="/cadastro" size="sm">
-            Criar meu perfil
-          </ButtonLink>
-        )}
-      </div>
-    </header>
   );
 }

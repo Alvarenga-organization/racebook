@@ -4,7 +4,7 @@ Plataforma de portfólio esportivo para atletas: provas, resultados, pódios, eq
 
 **Stack:** Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Lucide · Supabase (Postgres, Auth, Storage) · Vercel
 
-> Status: **Etapa 3 concluída**: perfil esportivo editável, fotos no Supabase Storage e página pública `/atleta/[slug]`.
+> Status: **Etapa 4 concluída**: cadastro de provas e resultados, melhores marcas e página pública de cada prova (`/atleta/[slug]/provas/[id]`).
 
 ---
 
@@ -51,6 +51,7 @@ As migrations ficam em `supabase/migrations/` e devem ser executadas **em ordem*
 | `20261119000002_auth_adjustments.sql` | Criação de perfil mais robusta no cadastro e bloqueio de funções internas |
 | `20261119000003_profile_editing.sql` | Caminhos de arquivo restritos à pasta do dono, limites do perfil e função `is_slug_available` |
 | `20261119000004_profile_hardening.sql` | Slugs reservados no banco, cadastro resistente a conflitos, colunas editáveis restritas e troca transacional de foto/capa |
+| `20261208000005_competitions.sql` | Provas: limites dos campos, validação dos segmentos no banco, colunas editáveis restritas e índice da listagem pública |
 
 **Pelo painel (mais simples):**
 
@@ -59,7 +60,8 @@ As migrations ficam em `supabase/migrations/` e devem ser executadas **em ordem*
 3. Nova query com o conteúdo de `...000002_auth_adjustments.sql` → **Run**.
 4. Nova query com o conteúdo de `...000003_profile_editing.sql` → **Run**.
 5. Nova query com o conteúdo de `...000004_profile_hardening.sql` → **Run**.
-6. Confira em **Table Editor**: `profiles`, `competitions`, `competition_photos`, `equipment`, `competition_equipment`, `trainings`, `training_photos`.
+6. Nova query com o conteúdo de `...000005_competitions.sql` → **Run**.
+7. Confira em **Table Editor**: `profiles`, `competitions`, `competition_photos`, `equipment`, `competition_equipment`, `trainings`, `training_photos`.
 
 **Pela CLI (opcional):**
 
@@ -182,15 +184,18 @@ src/
 │  ├─ (auth)/                 entrar, cadastro, cadastro/verifique-email, recuperar-senha, nova-senha
 │  ├─ auth/callback/route.ts  destino dos links de e-mail (confirmação e recuperação)
 │  ├─ auth/erro/              link inválido ou expirado
-│  ├─ painel/                 área logada (painel, boas-vindas, perfil)
-│  ├─ atleta/[slug]/          página pública do atleta
+│  ├─ painel/                 área logada (painel, boas-vindas, perfil, provas)
+│  ├─ atleta/[slug]/          página pública do atleta (+ provas/[id])
 │  ├─ page.tsx                página inicial
 │  ├─ error.tsx, not-found.tsx
-├─ components/                brand/, ui/, auth/, layout/, profile/
+├─ components/                brand/, ui/, auth/, layout/, profile/, competition/
 ├─ lib/
 │  ├─ supabase/               client.ts (navegador), server.ts (servidor), proxy.ts (sessão), public.ts (anônimo)
-│  ├─ actions/                auth.ts, profile.ts (Server Actions)
-│  ├─ validations/            auth.ts, profile.ts (Zod, executado no servidor)
+│  ├─ actions/                auth.ts, profile.ts, competition.ts (Server Actions)
+│  ├─ validations/            auth.ts, profile.ts, competition.ts (Zod, executado no servidor)
+│  ├─ competitions.ts         leitura de provas (somente servidor)
+│  ├─ competition-stats.ts    melhores marcas e agrupamento por ano
+│  ├─ format.ts               tempos, distâncias, ritmo e datas (pt-BR)
 │  ├─ constants/profile.ts    modalidades, estados, slugs reservados, limites de imagem
 │  ├─ profile.ts              leitura de perfis e links assinados (somente servidor)
 │  ├─ supabase/public.ts      cliente anônimo (visão de visitante)
@@ -215,3 +220,13 @@ Outros cuidados: redirecionamentos só para caminhos internos (`?next=`), mensag
 - Perfil privado ou inexistente mostram a **mesma** mensagem (“Perfil indisponível”), sem revelar que a conta existe.
 - Apenas colunas públicas são consultadas na página do atleta (nunca `birth_date`). Título e descrição para buscadores e redes sociais vêm sempre da visão pública.
 - A disponibilidade de slug é checada pela função `is_slug_available` (só devolve verdadeiro/falso) e confirmada pelo índice único no momento de salvar.
+
+**Provas e resultados (Etapa 4)**
+
+- **Painel → Provas** (`/painel/provas`): lista por ano, cadastro, edição e exclusão (com confirmação em dois passos).
+- Formulário com atalhos de distância por modalidade (5 km, meia, maratona, Sprint, Olímpico, 70.3, Ironman…), segmentos para provas multiesporte (natação em metros; ciclismo e corrida em km; tempos opcionais), tempo final em `h:mm:ss`, colocação geral e na categoria, premiação e observações.
+- Cada prova pode ser **pública ou privada**. Provas privadas só aparecem para o dono e não contam nos indicadores que visitantes veem.
+- Na página do atleta: **Melhores marcas** (melhor tempo por modalidade e distância) e **Provas e resultados**; cada prova tem sua página com parciais, ritmo (min/km, km/h ou min/100 m) e botão de compartilhar.
+- Prova inexistente, privada ou de perfil privado retorna a mesma resposta (“Prova indisponível”).
+- Proteção em três camadas: Zod no servidor, RLS (linhas) + GRANTs por coluna (o atleta não altera `athlete_id`, `id` ou datas de criação) e restrições `CHECK` no banco, incluindo a estrutura do JSON de segmentos.
+- A data da prova não pode estar no futuro (regra do app, calculada no fuso de Brasília).
