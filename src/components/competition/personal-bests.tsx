@@ -21,7 +21,7 @@ export function PersonalBests({ bests, hrefFor }: Props) {
       </h2>
       <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {bests.map((best) => (
-          <li key={`${best.sport}-${best.distanceKm}`}>
+          <li key={`${best.sport}-${best.distanceKm}`} className="min-w-0">
             <Link
               href={hrefFor(best.competitionId)}
               className="block h-full rounded-xl bg-navy-950 p-4 text-white transition-colors hover:bg-navy-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500"

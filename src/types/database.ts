@@ -155,3 +155,30 @@ export type GalleryPhotoRow = {
 
 export const GALLERY_PHOTO_COLUMNS =
   "id, athlete_id, competition_id, storage_path, kind, caption, is_public, sort_order, created_at" as const;
+
+// -----------------------------------------------------------------------------
+// Treinos (public.trainings, public.training_photos)
+// -----------------------------------------------------------------------------
+export type TrainingRow = {
+  id: string;
+  athlete_id: string;
+  sport: string;
+  training_date: string;
+  title: string | null;
+  distance_km: number | null;
+  duration_seconds: number | null;
+  perceived_effort: number | null;
+  notes: string | null;
+  is_public: boolean;
+};
+
+export const TRAINING_COLUMNS =
+  "id, athlete_id, sport, training_date, title, distance_km, duration_seconds, perceived_effort, notes, is_public" as const;
+
+export type TrainingPhotoRow = {
+  id: string;
+  training_id: string;
+  storage_path: string;
+  caption: string | null;
+  created_at: string;
+};
