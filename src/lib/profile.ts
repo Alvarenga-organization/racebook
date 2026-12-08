@@ -3,7 +3,9 @@ import { cache } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { createPublicClient } from "@/lib/supabase/public";
+import { listAthleteCompetitions } from "@/lib/competitions";
 import {
+  type CompetitionRow,
   EDITABLE_PROFILE_COLUMNS,
   PUBLIC_PROFILE_COLUMNS,
   type EditableProfile,
@@ -64,10 +66,12 @@ export type AthletePageData = {
   stats: ProfileStats | null;
   avatarUrl: string | null;
   coverUrl: string | null;
+  /** Provas visíveis para quem está vendo (todas para o dono, só públicas para visitantes). */
+  competitions: CompetitionRow[];
 };
 
 /**
- * Carrega a página de um atleta.
+ * Carrega a página de um atleta (perfil, indicadores e provas).
  *  - asOwner = true  → usa a sessão do dono (vê tudo, inclusive se privado)
  *  - asOwner = false → usa o papel anônimo: exatamente o que um visitante vê
  * Perfis privados não são retornados para visitantes (a RLS bloqueia a linha).
@@ -82,14 +86,16 @@ export const getAthletePage = cache(async (slug: string, asOwner: boolean): Prom
     .maybeSingle<PublicProfile>();
   if (!profile) return null;
 
-  const [{ data: stats }, urls] = await Promise.all([
+  const [{ data: stats }, urls, competitions] = await Promise.all([
     supabase.from("profile_stats").select("*").eq("athlete_id", profile.id).maybeSingle<ProfileStats>(),
     signMediaPaths(supabase, [profile.avatar_path, profile.cover_path]),
+    listAthleteCompetitions(supabase, profile.id),
   ]);
 
   return {
     profile,
     stats: stats ?? null,
+    competitions,
     avatarUrl: profile.avatar_path ? (urls[profile.avatar_path] ?? null) : null,
     coverUrl: profile.cover_path ? (urls[profile.cover_path] ?? null) : null,
   };

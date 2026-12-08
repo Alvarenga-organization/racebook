@@ -69,3 +69,46 @@ export type EditableProfile = Pick<
   | "is_public"
   | "onboarding_done"
 >;
+
+// -----------------------------------------------------------------------------
+// Provas (public.competitions)
+// -----------------------------------------------------------------------------
+
+/** Segmento de prova multiesporte (coluna jsonb "segments"). */
+export type CompetitionSegment = {
+  discipline: string;
+  distance_m?: number;
+  time_seconds?: number;
+};
+
+export type Competition = {
+  id: string;
+  athlete_id: string;
+  name: string;
+  sport: string;
+  event_date: string;
+  city: string | null;
+  state: string | null;
+  organizer: string | null;
+  distance_label: string | null;
+  /** numeric no banco: o PostgREST devolve como número. */
+  distance_km: number | null;
+  segments: CompetitionSegment[];
+  finish_time_seconds: number | null;
+  overall_position: number | null;
+  overall_total: number | null;
+  category_name: string | null;
+  category_position: number | null;
+  category_total: number | null;
+  award: string | null;
+  notes: string | null;
+  is_public: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+/** Colunas carregadas nas listas e na página da prova. */
+export const COMPETITION_COLUMNS =
+  "id, athlete_id, name, sport, event_date, city, state, organizer, distance_label, distance_km, segments, finish_time_seconds, overall_position, overall_total, category_name, category_position, category_total, award, notes, is_public" as const;
+
+export type CompetitionRow = Omit<Competition, "created_at" | "updated_at">;
