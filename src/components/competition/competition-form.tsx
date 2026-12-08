@@ -1,6 +1,7 @@
 "use client";
 
-import { Globe, LoaderCircle, Lock, Plus, Sigma, Trash2, Zap } from "lucide-react";
+import { Check, Globe, LoaderCircle, Lock, Package, Plus, Sigma, Trash2, Zap } from "lucide-react";
+import Link from "next/link";
 import { startTransition, useActionState, useId, useMemo, useState, type FormEvent } from "react";
 import type { CompetitionFormState } from "@/lib/actions/competition";
 import { parseSegmentRows } from "@/lib/competition-form";
@@ -21,6 +22,7 @@ import {
   disciplineUnit,
   type DistancePreset,
 } from "@/lib/constants/competition";
+import { equipmentCategoryLabel } from "@/lib/constants/equipment";
 import { BRAZIL_STATES, SPORTS, type SportValue } from "@/lib/constants/profile";
 import { kmToInput, parseDecimal, segmentDistanceToInput, todayInBrazil } from "@/lib/format";
 import type { CompetitionFormValues, SegmentFormRow } from "@/lib/validations/competition";
@@ -32,7 +34,19 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
+/** Equipamento oferecido para marcar no formulário. */
+export type EquipmentOption = {
+  id: string;
+  name: string;
+  category: string;
+  brand: string | null;
+  model: string | null;
+  retired: boolean;
+  photoUrl: string | null;
+};
+
 type Props = {
+  equipmentOptions: EquipmentOption[];
   action: (state: CompetitionFormState, formData: FormData) => Promise<CompetitionFormState>;
   initial: CompetitionFormValues;
   /** Presente na edição. */
@@ -68,7 +82,14 @@ function sumSegmentsKm(rows: SegmentFormRow[]): number | null {
   return any ? Math.round(meters) / 1000 : null;
 }
 
-export function CompetitionForm({ action, initial, competitionId, submitLabel, profileIsPublic }: Props) {
+export function CompetitionForm({
+  action,
+  initial,
+  competitionId,
+  submitLabel,
+  profileIsPublic,
+  equipmentOptions,
+}: Props) {
   const [state, formAction, pending] = useActionState<CompetitionFormState, FormData>(action, {});
   const values = state.values ?? initial;
   const errors = state.fieldErrors ?? {};
@@ -418,6 +439,73 @@ export function CompetitionForm({ action, initial, competitionId, submitLabel, p
             <option key={award} value={award} />
           ))}
         </datalist>
+      </Section>
+
+      <Section title="Equipamentos usados" description="Marque o que você usou nesta prova.">
+        {equipmentOptions.length === 0 ? (
+          <p className="text-sm text-navy-500">
+            Você ainda não cadastrou equipamentos.{" "}
+            <Link href="/painel/equipamentos/novo" className="font-semibold text-accent-600 hover:underline">
+              Cadastrar equipamento
+            </Link>{" "}
+            (salve a prova antes para não perder o que preencheu).
+          </p>
+        ) : (
+          <fieldset>
+            <legend className="sr-only">Equipamentos usados</legend>
+            <div className="grid gap-2 min-[480px]:grid-cols-2">
+              {equipmentOptions.map((e) => {
+                const detail = [equipmentCategoryLabel(e.category), [e.brand, e.model].filter(Boolean).join(" ")]
+                  .filter(Boolean)
+                  .join(" · ");
+                return (
+                  <label
+                    key={e.id}
+                    className={cn(
+                      "flex cursor-pointer items-center gap-3 rounded-xl border border-navy-100 bg-white p-2.5 pr-3.5 transition-colors",
+                      "hover:border-navy-200 has-[:checked]:border-accent-500 has-[:checked]:bg-accent-50",
+                      "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent-500",
+                    )}
+                  >
+                    <input
+                      type="checkbox"
+                      name="equipmentIds"
+                      value={e.id}
+                      defaultChecked={values.equipmentIds.includes(e.id)}
+                      className="peer sr-only"
+                    />
+                    <span className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-navy-50">
+                      {e.photoUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={e.photoUrl} alt="" className="size-full object-cover" loading="lazy" />
+                      ) : (
+                        <Package className="size-5 text-navy-300" aria-hidden="true" />
+                      )}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold text-navy-950">{e.name}</span>
+                      <span className="block truncate text-xs text-navy-400">
+                        {detail}
+                        {e.retired ? " · aposentado" : ""}
+                      </span>
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className="flex size-5 shrink-0 items-center justify-center rounded-md border border-navy-200 bg-white text-transparent transition-colors peer-checked:border-accent-500 peer-checked:bg-accent-500 peer-checked:text-white"
+                    >
+                      <Check className="size-3.5" strokeWidth={3} />
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+            {errors.equipmentIds ? (
+              <p role="alert" className="mt-2 text-sm font-medium text-red-600">
+                {errors.equipmentIds[0]}
+              </p>
+            ) : null}
+          </fieldset>
+        )}
       </Section>
 
       <Section title="Observações e privacidade">

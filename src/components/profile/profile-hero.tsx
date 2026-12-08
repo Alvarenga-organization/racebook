@@ -36,7 +36,7 @@ export function ProfileHero({ profile, avatarUrl, coverUrl, actions }: Props) {
         <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-navy-950/50 to-transparent" aria-hidden="true" />
       </div>
 
-      <div className="mx-auto max-w-5xl px-4 sm:px-6">
+      <div className="relative mx-auto max-w-5xl px-4 sm:px-6">
         <div className="-mt-16 flex flex-col gap-4 sm:-mt-20 sm:flex-row sm:items-end sm:gap-6">
           <AthleteAvatar name={profile.display_name} src={avatarUrl} size="xl" className="ring-4 ring-white shadow-lg" />
           <div className="min-w-0 flex-1 sm:pb-2">

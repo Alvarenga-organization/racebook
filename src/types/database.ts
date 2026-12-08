@@ -112,3 +112,28 @@ export const COMPETITION_COLUMNS =
   "id, athlete_id, name, sport, event_date, city, state, organizer, distance_label, distance_km, segments, finish_time_seconds, overall_position, overall_total, category_name, category_position, category_total, award, notes, is_public" as const;
 
 export type CompetitionRow = Omit<Competition, "created_at" | "updated_at">;
+
+// -----------------------------------------------------------------------------
+// Equipamentos (public.equipment)
+// -----------------------------------------------------------------------------
+export type Equipment = {
+  id: string;
+  athlete_id: string;
+  name: string;
+  category: string;
+  brand: string | null;
+  model: string | null;
+  photo_path: string | null;
+  description: string | null;
+  retired: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export const EQUIPMENT_COLUMNS =
+  "id, athlete_id, name, category, brand, model, photo_path, description, retired" as const;
+
+export type EquipmentRow = Omit<Equipment, "created_at" | "updated_at">;
+
+/** Vínculo prova ↔ equipamento (public.competition_equipment). */
+export type CompetitionEquipmentLink = { competition_id: string; equipment_id: string };

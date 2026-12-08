@@ -1,10 +1,11 @@
 import "server-only";
 import { cache } from "react";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { createPublicClient } from "@/lib/supabase/public";
 import { listAthleteCompetitions } from "@/lib/competitions";
+import { loadEquipmentViews, type EquipmentView } from "@/lib/equipment";
 import {
+  type CompetitionEquipmentLink,
   type CompetitionRow,
   EDITABLE_PROFILE_COLUMNS,
   PUBLIC_PROFILE_COLUMNS,
@@ -13,29 +14,8 @@ import {
   type PublicProfile,
 } from "@/types/database";
 
-export const MEDIA_BUCKET = "media";
-/** Validade dos links assinados das imagens (segundos). */
-const SIGNED_URL_TTL = 60 * 60;
-
-/**
- * Gera links temporários para arquivos do bucket privado.
- * O Storage só assina o que a RLS permite a este cliente:
- * arquivos do próprio usuário ou vinculados a perfis públicos.
- */
-export async function signMediaPaths(
-  supabase: SupabaseClient,
-  paths: Array<string | null | undefined>,
-): Promise<Record<string, string>> {
-  const unique = Array.from(new Set(paths.filter((p): p is string => Boolean(p))));
-  if (unique.length === 0) return {};
-  const { data, error } = await supabase.storage.from(MEDIA_BUCKET).createSignedUrls(unique, SIGNED_URL_TTL);
-  if (error || !data) return {};
-  const result: Record<string, string> = {};
-  for (const item of data) {
-    if (item.path && item.signedUrl && !item.error) result[item.path] = item.signedUrl;
-  }
-  return result;
-}
+export { MEDIA_BUCKET, signMediaPaths } from "@/lib/media";
+import { signMediaPaths } from "@/lib/media";
 
 /** Perfil do usuário logado (memorizado por requisição). */
 export const getOwnProfile = cache(async (userId: string): Promise<EditableProfile | null> => {
@@ -68,6 +48,10 @@ export type AthletePageData = {
   coverUrl: string | null;
   /** Provas visíveis para quem está vendo (todas para o dono, só públicas para visitantes). */
   competitions: CompetitionRow[];
+  /** Equipamentos com foto assinada e nº de provas visíveis em que foram usados. */
+  equipment: EquipmentView[];
+  /** Vínculos prova ↔ equipamento visíveis para quem está vendo. */
+  equipmentLinks: CompetitionEquipmentLink[];
 };
 
 /**
@@ -86,16 +70,19 @@ export const getAthletePage = cache(async (slug: string, asOwner: boolean): Prom
     .maybeSingle<PublicProfile>();
   if (!profile) return null;
 
-  const [{ data: stats }, urls, competitions] = await Promise.all([
+  const [{ data: stats }, urls, competitions, equipmentData] = await Promise.all([
     supabase.from("profile_stats").select("*").eq("athlete_id", profile.id).maybeSingle<ProfileStats>(),
     signMediaPaths(supabase, [profile.avatar_path, profile.cover_path]),
     listAthleteCompetitions(supabase, profile.id),
+    loadEquipmentViews(supabase, profile.id),
   ]);
 
   return {
     profile,
     stats: stats ?? null,
     competitions,
+    equipment: equipmentData.equipment,
+    equipmentLinks: equipmentData.links,
     avatarUrl: profile.avatar_path ? (urls[profile.avatar_path] ?? null) : null,
     coverUrl: profile.cover_path ? (urls[profile.cover_path] ?? null) : null,
   };

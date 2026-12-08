@@ -4,7 +4,7 @@ Plataforma de portfólio esportivo para atletas: provas, resultados, pódios, eq
 
 **Stack:** Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Lucide · Supabase (Postgres, Auth, Storage) · Vercel
 
-> Status: **Etapa 4 concluída**: cadastro de provas e resultados, melhores marcas e página pública de cada prova (`/atleta/[slug]/provas/[id]`).
+> Status: **Etapa 5 concluída**: equipamentos com foto, vínculo com as provas e exibição no perfil e na página de cada prova.
 
 ---
 
@@ -52,6 +52,7 @@ As migrations ficam em `supabase/migrations/` e devem ser executadas **em ordem*
 | `20261119000003_profile_editing.sql` | Caminhos de arquivo restritos à pasta do dono, limites do perfil e função `is_slug_available` |
 | `20261119000004_profile_hardening.sql` | Slugs reservados no banco, cadastro resistente a conflitos, colunas editáveis restritas e troca transacional de foto/capa |
 | `20261208000005_competitions.sql` | Provas: limites dos campos, validação dos segmentos no banco, colunas editáveis restritas e índice da listagem pública |
+| `20261208000006_equipment.sql` | Equipamentos: campo “aposentado”, foto restrita a `{id}/equipment/` e conferida no Storage, colunas editáveis restritas e `set_competition_equipment()` |
 
 **Pelo painel (mais simples):**
 
@@ -61,7 +62,8 @@ As migrations ficam em `supabase/migrations/` e devem ser executadas **em ordem*
 4. Nova query com o conteúdo de `...000003_profile_editing.sql` → **Run**.
 5. Nova query com o conteúdo de `...000004_profile_hardening.sql` → **Run**.
 6. Nova query com o conteúdo de `...000005_competitions.sql` → **Run**.
-7. Confira em **Table Editor**: `profiles`, `competitions`, `competition_photos`, `equipment`, `competition_equipment`, `trainings`, `training_photos`.
+7. Nova query com o conteúdo de `...000006_equipment.sql` → **Run**.
+8. Confira em **Table Editor**: `profiles`, `competitions`, `competition_photos`, `equipment`, `competition_equipment`, `trainings`, `training_photos`.
 
 **Pela CLI (opcional):**
 
@@ -184,16 +186,18 @@ src/
 │  ├─ (auth)/                 entrar, cadastro, cadastro/verifique-email, recuperar-senha, nova-senha
 │  ├─ auth/callback/route.ts  destino dos links de e-mail (confirmação e recuperação)
 │  ├─ auth/erro/              link inválido ou expirado
-│  ├─ painel/                 área logada (painel, boas-vindas, perfil, provas)
+│  ├─ painel/                 área logada (painel, boas-vindas, perfil, provas, equipamentos)
 │  ├─ atleta/[slug]/          página pública do atleta (+ provas/[id])
 │  ├─ page.tsx                página inicial
 │  ├─ error.tsx, not-found.tsx
-├─ components/                brand/, ui/, auth/, layout/, profile/, competition/
+├─ components/                brand/, ui/, auth/, layout/, profile/, competition/, equipment/
 ├─ lib/
 │  ├─ supabase/               client.ts (navegador), server.ts (servidor), proxy.ts (sessão), public.ts (anônimo)
-│  ├─ actions/                auth.ts, profile.ts, competition.ts (Server Actions)
-│  ├─ validations/            auth.ts, profile.ts, competition.ts (Zod, executado no servidor)
+│  ├─ actions/                auth.ts, profile.ts, competition.ts, equipment.ts (Server Actions)
+│  ├─ validations/            auth.ts, profile.ts, competition.ts, equipment.ts (Zod, executado no servidor)
 │  ├─ competitions.ts         leitura de provas (somente servidor)
+│  ├─ equipment.ts            leitura de equipamentos e vínculos (somente servidor)
+│  ├─ media.ts, media-server.ts  links assinados, conferência de uploads e limpeza de órfãos
 │  ├─ competition-stats.ts    melhores marcas e agrupamento por ano
 │  ├─ format.ts               tempos, distâncias, ritmo e datas (pt-BR)
 │  ├─ constants/profile.ts    modalidades, estados, slugs reservados, limites de imagem
@@ -230,3 +234,10 @@ Outros cuidados: redirecionamentos só para caminhos internos (`?next=`), mensag
 - Prova inexistente, privada ou de perfil privado retorna a mesma resposta (“Prova indisponível”).
 - Proteção em três camadas: Zod no servidor, RLS (linhas) + GRANTs por coluna (o atleta não altera `athlete_id`, `id` ou datas de criação) e restrições `CHECK` no banco, incluindo a estrutura do JSON de segmentos.
 - A data da prova não pode estar no futuro (regra do app, calculada no fuso de Brasília).
+
+**Equipamentos (Etapa 5)**
+
+- **Painel → Equipamentos** (`/painel/equipamentos`): cadastro com foto, categoria, marca, modelo, descrição e opção “aposentado”; edição e exclusão.
+- **Foto do equipamento**: o navegador comprime (até 1600 px) e envia direto ao Storage em `{id}/equipment/{uuid}.webp`; ao salvar, o servidor confere tipo, tamanho e assinatura real do arquivo, e o banco confere de novo (gatilho `check_equipment_photo`). Fotos trocadas ou removidas são apagadas; uploads abandonados são limpos após 1 hora.
+- **Vínculo com provas**: o formulário da prova tem a seção “Equipamentos usados”; a lista é gravada de uma vez pela função `set_competition_equipment()` (só aceita prova e equipamentos do próprio atleta).
+- **Perfil público**: seção “Equipamentos” (em uso primeiro, depois aposentados) com “Usado em N provas”; a página de cada prova mostra os equipamentos usados. Vínculos de provas privadas não aparecem para visitantes.

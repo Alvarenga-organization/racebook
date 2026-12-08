@@ -11,6 +11,7 @@ import {
   toCompetitionColumns,
   type CompetitionFormValues,
 } from "@/lib/validations/competition";
+import { equipmentIdsSchema } from "@/lib/validations/equipment";
 import type { EditableProfile } from "@/types/database";
 
 export type CompetitionFormState = {
@@ -44,6 +45,7 @@ function readValues(formData: FormData): CompetitionFormValues {
     notes: text(formData, "notes"),
     segments: text(formData, "segments"),
     isPublic: formData.get("isPublic") === "on",
+    equipmentIds: formData.getAll("equipmentIds").filter((v): v is string => typeof v === "string"),
   };
 }
 
@@ -73,12 +75,30 @@ function databaseErrorMessage(error: { code?: string; message?: string }): strin
 function parse(formData: FormData) {
   const values = readValues(formData);
   const parsed = competitionSchema.safeParse(values);
-  return { values, parsed };
+  const equipment = equipmentIdsSchema.safeParse(values.equipmentIds);
+  return { values, parsed, equipment };
 }
 
-function invalidState(values: CompetitionFormValues, error: z.ZodError): CompetitionFormState {
-  const fieldErrors = z.flattenError(error).fieldErrors as CompetitionFormState["fieldErrors"];
+function invalidState(
+  values: CompetitionFormValues,
+  error: z.ZodError | null,
+  equipmentError: z.ZodError | null,
+): CompetitionFormState {
+  const fieldErrors = (error ? z.flattenError(error).fieldErrors : {}) as NonNullable<CompetitionFormState["fieldErrors"]>;
+  if (equipmentError) fieldErrors.equipmentIds = [equipmentError.issues[0]?.message ?? "Equipamentos inválidos."];
   return { error: "Revise os campos destacados.", fieldErrors, values };
+}
+
+/**
+ * Grava a lista de equipamentos da prova (função transacional no banco).
+ * Devolve false se falhar; a prova em si já foi salva.
+ */
+async function saveEquipment(supabase: ServerSupabase, competitionId: string, ids: string[]): Promise<boolean> {
+  const { error } = await supabase.rpc("set_competition_equipment", {
+    p_competition_id: competitionId,
+    p_equipment_ids: ids,
+  });
+  return !error;
 }
 
 // -----------------------------------------------------------------------------
@@ -91,8 +111,10 @@ export async function createCompetitionAction(
   const user = await getSessionUser();
   if (!user) redirect("/entrar?next=/painel/provas/nova");
 
-  const { values, parsed } = parse(formData);
-  if (!parsed.success) return invalidState(values, parsed.error);
+  const { values, parsed, equipment } = parse(formData);
+  if (!parsed.success || !equipment.success) {
+    return invalidState(values, parsed.error ?? null, equipment.error ?? null);
+  }
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -103,8 +125,10 @@ export async function createCompetitionAction(
 
   if (error || !data) return { error: databaseErrorMessage(error ?? {}), values };
 
+  const equipmentSaved = await saveEquipment(supabase, data.id, equipment.data);
+
   await revalidateCompetitions(supabase, user.id, data.id);
-  redirect("/painel/provas?salvo=criada");
+  redirect(`/painel/provas?salvo=criada${equipmentSaved ? "" : "&aviso=equipamentos"}`);
 }
 
 // -----------------------------------------------------------------------------
@@ -120,8 +144,10 @@ export async function updateCompetitionAction(
   if (!idParsed.success) return { error: "Prova não encontrada." };
   const id = idParsed.data;
 
-  const { values, parsed } = parse(formData);
-  if (!parsed.success) return invalidState(values, parsed.error);
+  const { values, parsed, equipment } = parse(formData);
+  if (!parsed.success || !equipment.success) {
+    return invalidState(values, parsed.error ?? null, equipment.error ?? null);
+  }
 
   const supabase = await createClient();
   // .eq("athlete_id") é redundante com a RLS, mas deixa a intenção explícita.
@@ -135,8 +161,10 @@ export async function updateCompetitionAction(
   if (error) return { error: databaseErrorMessage(error), values };
   if (!data || data.length === 0) return { error: "Prova não encontrada ou já excluída.", values };
 
+  const equipmentSaved = await saveEquipment(supabase, id, equipment.data);
+
   await revalidateCompetitions(supabase, user.id, id);
-  redirect("/painel/provas?salvo=atualizada");
+  redirect(`/painel/provas?salvo=atualizada${equipmentSaved ? "" : "&aviso=equipamentos"}`);
 }
 
 // -----------------------------------------------------------------------------

@@ -45,6 +45,8 @@ export type CompetitionFormValues = {
   /** JSON com as linhas do editor de segmentos. */
   segments: string;
   isPublic: boolean;
+  /** Equipamentos marcados (validados à parte, com equipmentIdsSchema). */
+  equipmentIds: string[];
 };
 
 /** Linha do editor de segmentos, como o navegador envia. */

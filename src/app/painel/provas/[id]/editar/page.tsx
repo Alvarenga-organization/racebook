@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { competitionToFormValues } from "@/lib/competition-form";
 import { getOwnCompetition } from "@/lib/competitions";
 import { getOwnProfile } from "@/lib/profile";
+import { getOwnCompetitionEquipmentIds, getOwnEquipment } from "@/lib/equipment";
 import { competitionIdSchema } from "@/lib/validations/competition";
 
 export const metadata: Metadata = { title: "Editar prova" };
@@ -17,7 +18,12 @@ export default async function EditCompetitionPage({ params }: Props) {
   const user = await requireUser(`/painel/provas/${encodeURIComponent(id)}/editar`);
   if (!competitionIdSchema.safeParse(id).success) notFound();
 
-  const [competition, profile] = await Promise.all([getOwnCompetition(user.id, id), getOwnProfile(user.id)]);
+  const [competition, profile, { equipment }, equipmentIds] = await Promise.all([
+    getOwnCompetition(user.id, id),
+    getOwnProfile(user.id),
+    getOwnEquipment(user.id),
+    getOwnCompetitionEquipmentIds(id),
+  ]);
   if (!competition) notFound();
 
   return (
@@ -30,10 +36,11 @@ export default async function EditCompetitionPage({ params }: Props) {
       </div>
       <CompetitionForm
         action={updateCompetitionAction}
-        initial={competitionToFormValues(competition)}
+        initial={competitionToFormValues(competition, equipmentIds)}
         competitionId={competition.id}
         submitLabel="Salvar alterações"
         profileIsPublic={profile?.is_public ?? false}
+        equipmentOptions={equipment}
       />
     </div>
   );

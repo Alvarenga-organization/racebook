@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
-import { Flag, Lock, PenLine, Plus } from "lucide-react";
+import { Flag, Lock, Package, PenLine, Plus } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { OwnerBar } from "@/components/profile/owner-bar";
 import { ProfileHero } from "@/components/profile/profile-hero";
@@ -9,6 +9,7 @@ import { ProfileUnavailable } from "@/components/profile/profile-unavailable";
 import { PublicFooter, PublicHeader } from "@/components/profile/public-chrome";
 import { CompetitionTimeline } from "@/components/competition/competition-timeline";
 import { PersonalBests } from "@/components/competition/personal-bests";
+import { EquipmentCard } from "@/components/equipment/equipment-card";
 import { computePersonalBests } from "@/lib/competition-stats";
 import { ShareProfileButton } from "@/components/profile/share-profile-button";
 import { getSessionUser } from "@/lib/auth";
@@ -98,7 +99,7 @@ export default async function AthletePage({ params, searchParams }: Props) {
     );
   }
 
-  const { profile, stats, avatarUrl, coverUrl, competitions } = data;
+  const { profile, stats, avatarUrl, coverUrl, competitions, equipment } = data;
   const bests = computePersonalBests(competitions);
   // No modo visitante, os links das provas mantêm o modo ativo.
   const competitionHref = (id: string) => `/atleta/${profile.slug}/provas/${id}${visitorMode ? "?visitante=1" : ""}`;
@@ -164,6 +165,40 @@ export default async function AthletePage({ params, searchParams }: Props) {
               <ButtonLink href="/painel/provas/nova" size="sm" className="mt-4">
                 <Plus className="size-4" aria-hidden="true" />
                 Cadastrar prova
+              </ButtonLink>
+            </section>
+          ) : null}
+
+          {equipment.length > 0 ? (
+            <section className="rounded-2xl border border-navy-100 bg-white p-5 sm:p-7">
+              <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-display text-2xl font-extrabold uppercase italic leading-none text-navy-950">
+                  Equipamentos
+                </h2>
+                {showOwnerTools ? (
+                  <ButtonLink href="/painel/equipamentos" variant="outline" size="sm">
+                    <Package className="size-4" aria-hidden="true" />
+                    Gerenciar
+                  </ButtonLink>
+                ) : null}
+              </div>
+              <ul className="grid gap-4 min-[480px]:grid-cols-2 lg:grid-cols-3">
+                {equipment.map((e) => (
+                  <li key={e.id}>
+                    <EquipmentCard equipment={e} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : showOwnerTools ? (
+            <section className="rounded-2xl border border-dashed border-navy-200 bg-white p-5 text-center sm:p-7">
+              <Package className="mx-auto size-6 text-accent-500" aria-hidden="true" />
+              <p className="mt-2 text-navy-500">
+                Você ainda não cadastrou equipamentos. Visitantes não veem esta seção enquanto ela estiver vazia.
+              </p>
+              <ButtonLink href="/painel/equipamentos/novo" size="sm" className="mt-4">
+                <Plus className="size-4" aria-hidden="true" />
+                Cadastrar equipamento
               </ButtonLink>
             </section>
           ) : null}
