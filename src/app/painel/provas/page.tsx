@@ -10,7 +10,7 @@ import { getOwnProfile } from "@/lib/profile";
 
 export const metadata: Metadata = { title: "Minhas provas" };
 
-type Props = { searchParams: Promise<{ salvo?: string; erro?: string }> };
+type Props = { searchParams: Promise<{ salvo?: string; erro?: string; aviso?: string }> };
 
 const SAVED_MESSAGES: Record<string, string> = {
   criada: "Prova cadastrada! Ela já aparece no seu perfil.",
@@ -19,7 +19,7 @@ const SAVED_MESSAGES: Record<string, string> = {
 };
 
 export default async function CompetitionsPage({ searchParams }: Props) {
-  const [{ salvo, erro }, user] = await Promise.all([searchParams, requireUser("/painel/provas")]);
+  const [{ salvo, erro, aviso }, user] = await Promise.all([searchParams, requireUser("/painel/provas")]);
   const [competitions, profile] = await Promise.all([getOwnCompetitions(user.id), getOwnProfile(user.id)]);
   const slug = profile?.slug;
   const privateCount = competitions.filter((c) => !c.is_public).length;
@@ -47,6 +47,11 @@ export default async function CompetitionsPage({ searchParams }: Props) {
 
       <div aria-live="polite">
         {salvo && SAVED_MESSAGES[salvo] ? <Alert tone="success">{SAVED_MESSAGES[salvo]}</Alert> : null}
+        {aviso === "equipamentos" ? (
+          <Alert tone="error" className="mt-3">
+            A prova foi salva, mas não conseguimos gravar os equipamentos. Abra a prova e marque-os novamente.
+          </Alert>
+        ) : null}
         {erro === "exclusao" ? (
           <Alert tone="error">Não foi possível excluir a prova. Atualize a página e tente novamente.</Alert>
         ) : null}

@@ -8,19 +8,10 @@ import { createClient } from "@/lib/supabase/server";
 import { getSessionUser } from "@/lib/auth";
 import { MEDIA_BUCKET } from "@/lib/profile";
 import { isReservedSlug, newSlugError, RESERVED_SLUG_MESSAGE } from "@/lib/slug";
-import {
-  PROFILE_IMAGE_MAX_BYTES,
-  PROFILE_IMAGE_TYPES,
-  type ProfileImageKind,
-  type ProfileImageMime,
-} from "@/lib/constants/profile";
+import { PROFILE_IMAGE_TYPES, type ProfileImageKind, type ProfileImageMime } from "@/lib/constants/profile";
 import { imageKindSchema, prepareImageSchema, profileSchema } from "@/lib/validations/profile";
-import {
-  SIGNATURE_BYTES,
-  detectImageMime,
-  expectedMimeFromPath,
-  selectOrphanFiles,
-} from "@/lib/image-validation";
+import { selectOrphanFiles } from "@/lib/image-validation";
+import { verifyUploadedImage } from "@/lib/media-server";
 import type { EditableProfile } from "@/types/database";
 
 export type ProfileFormValues = {
@@ -49,7 +40,7 @@ const text = (formData: FormData, key: string) => {
 
 function revalidateProfile(...slugs: Array<string | null | undefined>) {
   revalidatePath("/painel", "layout");
-  for (const slug of new Set(slugs)) if (slug) revalidatePath(`/atleta/${slug}`);
+  for (const slug of new Set(slugs)) if (slug) revalidatePath(`/atleta/${slug}`, "layout");
 }
 
 type ServerSupabase = Awaited<ReturnType<typeof createClient>>;
@@ -96,39 +87,6 @@ async function cleanupOrphanImages(supabase: ServerSupabase, userId: string, kin
 
   const orphans = selectOrphanFiles(folder, files, [profile.avatar_path, profile.cover_path], Date.now());
   if (orphans.length) await storage.remove(orphans);
-}
-
-/** Lê os primeiros bytes do arquivo enviado para conferir a assinatura real. */
-async function readFileSignature(supabase: ServerSupabase, path: string): Promise<Uint8Array | null> {
-  const { data } = await supabase.storage.from(MEDIA_BUCKET).createSignedUrl(path, 60);
-  if (!data?.signedUrl) return null;
-  try {
-    const response = await fetch(data.signedUrl, {
-      headers: { Range: `bytes=0-${SIGNATURE_BYTES - 1}` },
-      cache: "no-store",
-    });
-    if (!response.ok || !response.body) return null;
-    // Lê só o início, mesmo que o servidor ignore o cabeçalho Range.
-    const reader = response.body.getReader();
-    const chunks: Uint8Array[] = [];
-    let total = 0;
-    while (total < SIGNATURE_BYTES) {
-      const { done, value } = await reader.read();
-      if (done || !value) break;
-      chunks.push(value);
-      total += value.length;
-    }
-    await reader.cancel().catch(() => {});
-    const bytes = new Uint8Array(total);
-    let offset = 0;
-    for (const chunk of chunks) {
-      bytes.set(chunk, offset);
-      offset += chunk.length;
-    }
-    return bytes.slice(0, SIGNATURE_BYTES);
-  } catch {
-    return null;
-  }
 }
 
 /** Mensagens das exceções lançadas por public.swap_profile_image. */
@@ -327,21 +285,12 @@ export async function commitProfileImageAction(input: { kind: string; path: stri
     return { ok: false as const, error: "Arquivo inválido. Envie uma imagem JPG, PNG ou WEBP de até 5 MB." };
   };
 
-  // 1. Existência, Content-Type e tamanho registrados pelo Storage.
-  const { data: info, error: infoError } = await storage.info(input.path);
-  if (infoError || !info) return { ok: false, error: "Não encontramos o arquivo enviado. Tente novamente." };
-
-  const contentType = (info.contentType ?? info.metadata?.mimetype ?? "") as string;
-  const size = Number(info.size ?? info.metadata?.size ?? 0);
-  if (!(contentType in PROFILE_IMAGE_TYPES) || size <= 0 || size > PROFILE_IMAGE_MAX_BYTES) return invalid();
-
-  // 2. Content-Type precisa corresponder à extensão do caminho.
-  if (expectedMimeFromPath(input.path) !== contentType) return invalid();
-
-  // 3. Assinatura real do arquivo (magic bytes) precisa corresponder ao tipo.
-  const signature = await readFileSignature(supabase, input.path);
-  if (!signature) return { ok: false, error: "Não foi possível verificar a imagem. Tente novamente." };
-  if (detectImageMime(signature) !== contentType) return invalid();
+  // 1–3. Existência, Content-Type, tamanho, extensão e assinatura real do arquivo.
+  const check = await verifyUploadedImage(supabase, input.path);
+  if (!check.ok) {
+    if (check.reason === "invalid") return invalid();
+    return { ok: false, error: check.error };
+  }
 
   // 4. Troca transacional no banco (que revalida caminho, tipo e tamanho).
   const { data: previous, error } = await supabase.rpc("swap_profile_image", { p_kind: kind, p_path: input.path });

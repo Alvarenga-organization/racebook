@@ -4,12 +4,13 @@ import { createCompetitionAction } from "@/lib/actions/competition";
 import { requireUser } from "@/lib/auth";
 import { EMPTY_COMPETITION_VALUES } from "@/lib/competition-form";
 import { getOwnProfile } from "@/lib/profile";
+import { getOwnCompetitionEquipmentIds, getOwnEquipment } from "@/lib/equipment";
 
 export const metadata: Metadata = { title: "Nova prova" };
 
 export default async function NewCompetitionPage() {
   const user = await requireUser("/painel/provas/nova");
-  const profile = await getOwnProfile(user.id);
+  const [profile, { equipment }] = await Promise.all([getOwnProfile(user.id), getOwnEquipment(user.id)]);
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -24,6 +25,7 @@ export default async function NewCompetitionPage() {
         initial={EMPTY_COMPETITION_VALUES}
         submitLabel="Cadastrar prova"
         profileIsPublic={profile?.is_public ?? false}
+        equipmentOptions={equipment}
       />
     </div>
   );

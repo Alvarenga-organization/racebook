@@ -14,7 +14,7 @@ export function segmentsToRows(segments: CompetitionSegment[]): SegmentFormRow[]
   }));
 }
 
-export function competitionToFormValues(c: CompetitionRow): CompetitionFormValues {
+export function competitionToFormValues(c: CompetitionRow, equipmentIds: string[] = []): CompetitionFormValues {
   return {
     name: c.name,
     sport: c.sport,
@@ -34,6 +34,7 @@ export function competitionToFormValues(c: CompetitionRow): CompetitionFormValue
     notes: c.notes ?? "",
     segments: JSON.stringify(segmentsToRows(c.segments)),
     isPublic: c.is_public,
+    equipmentIds,
   };
 }
 
@@ -56,6 +57,7 @@ export const EMPTY_COMPETITION_VALUES: CompetitionFormValues = {
   notes: "",
   segments: "[]",
   isPublic: true,
+  equipmentIds: [],
 };
 
 /** Lê com segurança o JSON de segmentos guardado no formulário. */

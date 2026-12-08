@@ -5,12 +5,14 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getSessionUser } from "@/lib/auth";
+import { MEDIA_BUCKET } from "@/lib/media";
 import {
   competitionIdSchema,
   competitionSchema,
   toCompetitionColumns,
   type CompetitionFormValues,
 } from "@/lib/validations/competition";
+import { equipmentIdsSchema } from "@/lib/validations/equipment";
 import type { EditableProfile } from "@/types/database";
 
 export type CompetitionFormState = {
@@ -44,13 +46,14 @@ function readValues(formData: FormData): CompetitionFormValues {
     notes: text(formData, "notes"),
     segments: text(formData, "segments"),
     isPublic: formData.get("isPublic") === "on",
+    equipmentIds: formData.getAll("equipmentIds").filter((v): v is string => typeof v === "string"),
   };
 }
 
 type ServerSupabase = Awaited<ReturnType<typeof createClient>>;
 
 /** Atualiza painel, lista de provas e página pública do atleta. */
-async function revalidateCompetitions(supabase: ServerSupabase, userId: string, competitionId?: string) {
+async function revalidateCompetitions(supabase: ServerSupabase, userId: string, _competitionId?: string) {
   revalidatePath("/painel", "layout");
   const { data: profile } = await supabase
     .from("profiles")
@@ -58,8 +61,8 @@ async function revalidateCompetitions(supabase: ServerSupabase, userId: string, 
     .eq("id", userId)
     .maybeSingle<Pick<EditableProfile, "slug">>();
   if (profile?.slug) {
-    revalidatePath(`/atleta/${profile.slug}`);
-    if (competitionId) revalidatePath(`/atleta/${profile.slug}/provas/${competitionId}`);
+    // "layout": perfil, páginas das provas e galeria do atleta.
+    revalidatePath(`/atleta/${profile.slug}`, "layout");
   }
 }
 
@@ -73,12 +76,30 @@ function databaseErrorMessage(error: { code?: string; message?: string }): strin
 function parse(formData: FormData) {
   const values = readValues(formData);
   const parsed = competitionSchema.safeParse(values);
-  return { values, parsed };
+  const equipment = equipmentIdsSchema.safeParse(values.equipmentIds);
+  return { values, parsed, equipment };
 }
 
-function invalidState(values: CompetitionFormValues, error: z.ZodError): CompetitionFormState {
-  const fieldErrors = z.flattenError(error).fieldErrors as CompetitionFormState["fieldErrors"];
+function invalidState(
+  values: CompetitionFormValues,
+  error: z.ZodError | null,
+  equipmentError: z.ZodError | null,
+): CompetitionFormState {
+  const fieldErrors = (error ? z.flattenError(error).fieldErrors : {}) as NonNullable<CompetitionFormState["fieldErrors"]>;
+  if (equipmentError) fieldErrors.equipmentIds = [equipmentError.issues[0]?.message ?? "Equipamentos inválidos."];
   return { error: "Revise os campos destacados.", fieldErrors, values };
+}
+
+/**
+ * Grava a lista de equipamentos da prova (função transacional no banco).
+ * Devolve false se falhar; a prova em si já foi salva.
+ */
+async function saveEquipment(supabase: ServerSupabase, competitionId: string, ids: string[]): Promise<boolean> {
+  const { error } = await supabase.rpc("set_competition_equipment", {
+    p_competition_id: competitionId,
+    p_equipment_ids: ids,
+  });
+  return !error;
 }
 
 // -----------------------------------------------------------------------------
@@ -91,8 +112,10 @@ export async function createCompetitionAction(
   const user = await getSessionUser();
   if (!user) redirect("/entrar?next=/painel/provas/nova");
 
-  const { values, parsed } = parse(formData);
-  if (!parsed.success) return invalidState(values, parsed.error);
+  const { values, parsed, equipment } = parse(formData);
+  if (!parsed.success || !equipment.success) {
+    return invalidState(values, parsed.error ?? null, equipment.error ?? null);
+  }
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -103,8 +126,10 @@ export async function createCompetitionAction(
 
   if (error || !data) return { error: databaseErrorMessage(error ?? {}), values };
 
+  const equipmentSaved = await saveEquipment(supabase, data.id, equipment.data);
+
   await revalidateCompetitions(supabase, user.id, data.id);
-  redirect("/painel/provas?salvo=criada");
+  redirect(`/painel/provas?salvo=criada${equipmentSaved ? "" : "&aviso=equipamentos"}`);
 }
 
 // -----------------------------------------------------------------------------
@@ -120,8 +145,10 @@ export async function updateCompetitionAction(
   if (!idParsed.success) return { error: "Prova não encontrada." };
   const id = idParsed.data;
 
-  const { values, parsed } = parse(formData);
-  if (!parsed.success) return invalidState(values, parsed.error);
+  const { values, parsed, equipment } = parse(formData);
+  if (!parsed.success || !equipment.success) {
+    return invalidState(values, parsed.error ?? null, equipment.error ?? null);
+  }
 
   const supabase = await createClient();
   // .eq("athlete_id") é redundante com a RLS, mas deixa a intenção explícita.
@@ -135,8 +162,10 @@ export async function updateCompetitionAction(
   if (error) return { error: databaseErrorMessage(error), values };
   if (!data || data.length === 0) return { error: "Prova não encontrada ou já excluída.", values };
 
+  const equipmentSaved = await saveEquipment(supabase, id, equipment.data);
+
   await revalidateCompetitions(supabase, user.id, id);
-  redirect("/painel/provas?salvo=atualizada");
+  redirect(`/painel/provas?salvo=atualizada${equipmentSaved ? "" : "&aviso=equipamentos"}`);
 }
 
 // -----------------------------------------------------------------------------
@@ -150,6 +179,14 @@ export async function deleteCompetitionAction(formData: FormData): Promise<void>
   if (!idParsed.success) redirect("/painel/provas?erro=exclusao");
 
   const supabase = await createClient();
+  // Fotos da prova: as linhas somem em cascata; os arquivos são apagados abaixo.
+  const { data: photos } = await supabase
+    .from("competition_photos")
+    .select("storage_path")
+    .eq("competition_id", idParsed.data)
+    .eq("athlete_id", user.id)
+    .returns<Array<{ storage_path: string }>>();
+
   const { data, error } = await supabase
     .from("competitions")
     .delete()
@@ -159,6 +196,9 @@ export async function deleteCompetitionAction(formData: FormData): Promise<void>
 
   if (error || !data || data.length === 0) redirect("/painel/provas?erro=exclusao");
 
+  if (photos?.length) {
+    await supabase.storage.from(MEDIA_BUCKET).remove(photos.map((p) => p.storage_path));
+  }
   await revalidateCompetitions(supabase, user.id, idParsed.data);
   redirect("/painel/provas?salvo=excluida");
 }

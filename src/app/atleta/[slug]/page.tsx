@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
-import { Flag, Lock, PenLine, Plus } from "lucide-react";
+import { ArrowRight, Flag, Images, Lock, Package, PenLine, Plus } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { OwnerBar } from "@/components/profile/owner-bar";
 import { ProfileHero } from "@/components/profile/profile-hero";
@@ -9,6 +9,10 @@ import { ProfileUnavailable } from "@/components/profile/profile-unavailable";
 import { PublicFooter, PublicHeader } from "@/components/profile/public-chrome";
 import { CompetitionTimeline } from "@/components/competition/competition-timeline";
 import { PersonalBests } from "@/components/competition/personal-bests";
+import { EquipmentCard } from "@/components/equipment/equipment-card";
+import { PhotoLightboxGrid } from "@/components/gallery/photo-lightbox-grid";
+import { PROFILE_GALLERY_PREVIEW } from "@/lib/constants/gallery";
+import { toLightboxPhotos } from "@/lib/gallery-view";
 import { computePersonalBests } from "@/lib/competition-stats";
 import { ShareProfileButton } from "@/components/profile/share-profile-button";
 import { getSessionUser } from "@/lib/auth";
@@ -98,10 +102,11 @@ export default async function AthletePage({ params, searchParams }: Props) {
     );
   }
 
-  const { profile, stats, avatarUrl, coverUrl, competitions } = data;
+  const { profile, stats, avatarUrl, coverUrl, competitions, equipment, photos } = data;
   const bests = computePersonalBests(competitions);
   // No modo visitante, os links das provas mantêm o modo ativo.
   const competitionHref = (id: string) => `/atleta/${profile.slug}/provas/${id}${visitorMode ? "?visitante=1" : ""}`;
+  const galleryPreview = toLightboxPhotos(photos.slice(0, PROFILE_GALLERY_PREVIEW), competitions, competitionHref);
   const shareUrl = `${getSiteUrl()}/atleta/${profile.slug}`;
   const showOwnerTools = isOwner && !visitorMode;
   // No modo visitante, topo e rodapé são os de uma pessoa não logada.
@@ -140,6 +145,46 @@ export default async function AthletePage({ params, searchParams }: Props) {
 
           <PersonalBests bests={bests} hrefFor={competitionHref} />
 
+          {photos.length > 0 ? (
+            <section className="rounded-2xl border border-navy-100 bg-white p-5 sm:p-7">
+              <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-display text-2xl font-extrabold uppercase italic leading-none text-navy-950">
+                  Galeria de conquistas
+                </h2>
+                <div className="flex flex-wrap gap-2">
+                  {showOwnerTools ? (
+                    <ButtonLink href="/painel/galeria" variant="outline" size="sm">
+                      <Images className="size-4" aria-hidden="true" />
+                      Gerenciar
+                    </ButtonLink>
+                  ) : null}
+                  {photos.length > PROFILE_GALLERY_PREVIEW ? (
+                    <ButtonLink
+                      href={`/atleta/${profile.slug}/galeria${visitorMode ? "?visitante=1" : ""}`}
+                      variant="ghost"
+                      size="sm"
+                    >
+                      Ver todas ({photos.length})
+                      <ArrowRight className="size-4" aria-hidden="true" />
+                    </ButtonLink>
+                  ) : null}
+                </div>
+              </div>
+              <PhotoLightboxGrid photos={galleryPreview} athleteName={profile.display_name} />
+            </section>
+          ) : showOwnerTools ? (
+            <section className="rounded-2xl border border-dashed border-navy-200 bg-white p-5 text-center sm:p-7">
+              <Images className="mx-auto size-6 text-accent-500" aria-hidden="true" />
+              <p className="mt-2 text-navy-500">
+                Sua galeria de conquistas está vazia. Visitantes não veem esta seção enquanto ela estiver vazia.
+              </p>
+              <ButtonLink href="/painel/galeria" size="sm" className="mt-4">
+                <Plus className="size-4" aria-hidden="true" />
+                Enviar fotos
+              </ButtonLink>
+            </section>
+          ) : null}
+
           {competitions.length > 0 ? (
             <section className="rounded-2xl border border-navy-100 bg-white p-5 sm:p-7">
               <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
@@ -164,6 +209,40 @@ export default async function AthletePage({ params, searchParams }: Props) {
               <ButtonLink href="/painel/provas/nova" size="sm" className="mt-4">
                 <Plus className="size-4" aria-hidden="true" />
                 Cadastrar prova
+              </ButtonLink>
+            </section>
+          ) : null}
+
+          {equipment.length > 0 ? (
+            <section className="rounded-2xl border border-navy-100 bg-white p-5 sm:p-7">
+              <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-display text-2xl font-extrabold uppercase italic leading-none text-navy-950">
+                  Equipamentos
+                </h2>
+                {showOwnerTools ? (
+                  <ButtonLink href="/painel/equipamentos" variant="outline" size="sm">
+                    <Package className="size-4" aria-hidden="true" />
+                    Gerenciar
+                  </ButtonLink>
+                ) : null}
+              </div>
+              <ul className="grid gap-4 min-[480px]:grid-cols-2 lg:grid-cols-3">
+                {equipment.map((e) => (
+                  <li key={e.id}>
+                    <EquipmentCard equipment={e} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : showOwnerTools ? (
+            <section className="rounded-2xl border border-dashed border-navy-200 bg-white p-5 text-center sm:p-7">
+              <Package className="mx-auto size-6 text-accent-500" aria-hidden="true" />
+              <p className="mt-2 text-navy-500">
+                Você ainda não cadastrou equipamentos. Visitantes não veem esta seção enquanto ela estiver vazia.
+              </p>
+              <ButtonLink href="/painel/equipamentos/novo" size="sm" className="mt-4">
+                <Plus className="size-4" aria-hidden="true" />
+                Cadastrar equipamento
               </ButtonLink>
             </section>
           ) : null}

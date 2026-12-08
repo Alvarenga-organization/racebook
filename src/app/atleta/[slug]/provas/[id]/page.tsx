@@ -6,6 +6,9 @@ import { OwnerBar } from "@/components/profile/owner-bar";
 import { PublicFooter, PublicHeader } from "@/components/profile/public-chrome";
 import { ShareProfileButton } from "@/components/profile/share-profile-button";
 import { PodiumMark } from "@/components/competition/result-badges";
+import { EquipmentCard } from "@/components/equipment/equipment-card";
+import { PhotoLightboxGrid } from "@/components/gallery/photo-lightbox-grid";
+import { toLightboxPhotos } from "@/lib/gallery-view";
 import { ButtonLink } from "@/components/ui/button";
 import { getSessionUser } from "@/lib/auth";
 import { getAthleteCompetition } from "@/lib/competitions";
@@ -92,6 +95,14 @@ export default async function CompetitionPage({ params, searchParams }: Props) {
 
   const { profile } = page;
   const c = competition;
+  const usedIds = new Set(page.equipmentLinks.filter((l) => l.competition_id === c.id).map((l) => l.equipment_id));
+  const usedEquipment = page.equipment.filter((e) => usedIds.has(e.id));
+  // Sem link da prova dentro da própria prova.
+  const competitionPhotos = toLightboxPhotos(
+    page.photos.filter((p) => p.competitionId === c.id),
+    [],
+    () => "",
+  );
   const showLoggedInChrome = Boolean(user) && !visitorMode;
   const profileHref = `/atleta/${profile.slug}${visitorMode ? "?visitante=1" : ""}`;
   const shareUrl = `${getSiteUrl()}/atleta/${profile.slug}/provas/${c.id}`;
@@ -193,7 +204,43 @@ export default async function CompetitionPage({ params, searchParams }: Props) {
           </section>
         ) : null}
 
+        {competitionPhotos.length > 0 ? (
+          <section className="rounded-2xl border border-navy-100 bg-white p-5 sm:p-7">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-display text-2xl font-extrabold uppercase italic leading-none text-navy-950">Fotos</h2>
+              {asOwner ? (
+                <ButtonLink href={`/painel/galeria?prova=${c.id}`} variant="outline" size="sm">
+                  Gerenciar fotos
+                </ButtonLink>
+              ) : null}
+            </div>
+            <PhotoLightboxGrid photos={competitionPhotos} athleteName={profile.display_name} />
+          </section>
+        ) : asOwner ? (
+          <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-navy-200 bg-white p-5">
+            <p className="text-sm text-navy-500">Nenhuma foto desta prova. Visitantes não veem este aviso.</p>
+            <ButtonLink href={`/painel/galeria?prova=${c.id}`} size="sm">
+              Enviar fotos da prova
+            </ButtonLink>
+          </section>
+        ) : null}
+
         <Segments competition={c} />
+
+        {usedEquipment.length > 0 ? (
+          <section className="rounded-2xl border border-navy-100 bg-white p-5 sm:p-7">
+            <h2 className="font-display text-2xl font-extrabold uppercase italic leading-none text-navy-950">
+              Equipamentos usados
+            </h2>
+            <ul className="mt-5 grid gap-4 min-[480px]:grid-cols-2 lg:grid-cols-4">
+              {usedEquipment.map((e) => (
+                <li key={e.id}>
+                  <EquipmentCard equipment={e} showUsage={false} compact />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
 
         {c.notes ? (
           <section className="rounded-2xl border border-navy-100 bg-white p-5 sm:p-7">

@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Flag, LayoutDashboard, UserRoundPen } from "lucide-react";
+import { Flag, Images, LayoutDashboard, Package, UserRoundPen } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const links = [
   { href: "/painel", label: "Painel", icon: LayoutDashboard, exact: true },
   { href: "/painel/perfil", label: "Meu perfil", icon: UserRoundPen, exact: false },
   { href: "/painel/provas", label: "Provas", icon: Flag, exact: false },
+  { href: "/painel/equipamentos", label: "Equipamentos", icon: Package, exact: false },
+  { href: "/painel/galeria", label: "Galeria", icon: Images, exact: false },
 ];
 
 export function DashboardNav() {
@@ -29,8 +31,8 @@ export function DashboardNav() {
             )}
           >
             <Icon className="size-4" aria-hidden="true" />
-            <span className="hidden sm:inline">{label}</span>
-            <span className="sr-only sm:hidden">{label}</span>
+            <span className="hidden lg:inline">{label}</span>
+            <span className="sr-only lg:hidden">{label}</span>
           </Link>
         );
       })}
