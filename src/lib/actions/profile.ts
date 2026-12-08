@@ -40,7 +40,7 @@ const text = (formData: FormData, key: string) => {
 
 function revalidateProfile(...slugs: Array<string | null | undefined>) {
   revalidatePath("/painel", "layout");
-  for (const slug of new Set(slugs)) if (slug) revalidatePath(`/atleta/${slug}`);
+  for (const slug of new Set(slugs)) if (slug) revalidatePath(`/atleta/${slug}`, "layout");
 }
 
 type ServerSupabase = Awaited<ReturnType<typeof createClient>>;

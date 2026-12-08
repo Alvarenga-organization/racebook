@@ -137,3 +137,21 @@ export type EquipmentRow = Omit<Equipment, "created_at" | "updated_at">;
 
 /** Vínculo prova ↔ equipamento (public.competition_equipment). */
 export type CompetitionEquipmentLink = { competition_id: string; equipment_id: string };
+
+// -----------------------------------------------------------------------------
+// Galeria (public.competition_photos)
+// -----------------------------------------------------------------------------
+export type GalleryPhotoRow = {
+  id: string;
+  athlete_id: string;
+  competition_id: string | null;
+  storage_path: string;
+  kind: string;
+  caption: string | null;
+  is_public: boolean;
+  sort_order: number;
+  created_at: string;
+};
+
+export const GALLERY_PHOTO_COLUMNS =
+  "id, athlete_id, competition_id, storage_path, kind, caption, is_public, sort_order, created_at" as const;
